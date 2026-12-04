@@ -389,7 +389,7 @@ Context context;
 bool initialize(GLFWwindow* const window) {
 	vkb::InstanceBuilder ib;
 
-	auto ibr = ib.require_api_version(VK_MAKE_VERSION(1, 1, 0))
+	auto ibr = ib.require_api_version(VK_MAKE_VERSION(1, 3, 0))
 				 .request_validation_layers()
 				 .build();
 
@@ -406,9 +406,17 @@ bool initialize(GLFWwindow* const window) {
 
 	vkb::PhysicalDeviceSelector pds(vkb_instance, vk_surface);
 
-	auto pds_result = pds.prefer_gpu_device_type(vkb::PreferredDeviceType::discrete)
-						 .require_present()
-						 .select();
+	VkPhysicalDeviceVulkan13Features features13{};
+	features13.sType =
+		VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+	features13.dynamicRendering = VK_TRUE;
+
+	auto pds_result = pds
+		.prefer_gpu_device_type(vkb::PreferredDeviceType::discrete)
+		.require_present()
+		.set_required_features_13(features13)
+		.select();
+
 	if (!pds_result) {
 		std::cerr << pds_result.error().message() << '\n';
 		return false;
@@ -416,7 +424,9 @@ bool initialize(GLFWwindow* const window) {
 
 	auto vkb_physical_device = pds_result.value();
 
-	vk_depth_buffer_format = selectDepthFormat(vkb_physical_device.physical_device);
+	vk_depth_buffer_format =
+		selectDepthFormat(vkb_physical_device.physical_device);
+
 	if (vk_depth_buffer_format == VK_FORMAT_UNDEFINED) {
 		std::cerr << "No supported depth/stencil attachment format found\n";
 		return false;
@@ -425,12 +435,14 @@ bool initialize(GLFWwindow* const window) {
 	vkb::DeviceBuilder db(vkb_physical_device);
 
 	auto db_result = db.build();
+
 	if (!db_result) {
 		std::cerr << db_result.error().message() << '\n';
 		return false;
 	}
 
 	auto vkb_device = db_result.value();
+
 
 	context.physical_device = vkb_device.physical_device;
 	context.device = vkb_device.device;
